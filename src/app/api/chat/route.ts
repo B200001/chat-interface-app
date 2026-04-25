@@ -1,12 +1,9 @@
 import { NextRequest } from "next/server";
-
-// const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
-const BACKEND_URL = "http://localhost:8000";
-
+const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
+const BACKEND_API_KEY = process.env.BACKEND_API_KEY || "";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
-
 export async function POST(req: NextRequest) {
   let body: { message?: string; session_id?: string; user_id?: string };
   try {
@@ -14,20 +11,20 @@ export async function POST(req: NextRequest) {
   } catch {
     return new Response("Invalid JSON body", { status: 400 });
   }
-
   const { message, session_id, user_id } = body;
-  if (!message) {
+  if (!message?.trim()) {
     return new Response("Missing 'message' field", { status: 400 });
   }
-
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "text/plain",
+  };
+  if (BACKEND_API_KEY) headers["x-api-key"] = BACKEND_API_KEY;
   let backendRes: Response;
   try {
     backendRes = await fetch(`${BACKEND_URL}/chat/stream`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/plain",
-      },
+      headers,
       body: JSON.stringify({
         message,
         user_id: user_id || "11",
@@ -42,7 +39,6 @@ export async function POST(req: NextRequest) {
       headers: { "Content-Type": "text/plain; charset=utf-8" },
     });
   }
-
   if (!backendRes.ok || !backendRes.body) {
     const errText = await backendRes.text().catch(() => "");
     return new Response(
@@ -53,7 +49,6 @@ export async function POST(req: NextRequest) {
       }
     );
   }
-
   return new Response(backendRes.body, {
     status: 200,
     headers: {
